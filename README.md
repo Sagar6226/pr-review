@@ -1,5 +1,7 @@
 # PR Review: a Claude Code skill
 
+[![test](https://github.com/Sagar6226/pr-review/actions/workflows/test.yml/badge.svg)](https://github.com/Sagar6226/pr-review/actions/workflows/test.yml)
+
 Reviews your branch **before** you open the PR. It finds the problems your change introduces, proves each one from the code, and offers to fix them.
 
 Built for backend and GenAI services: Python and FastAPI, SQL databases and caches, LLM calls, RAG and agents. Other languages, such as Node.js, get the core checks.
@@ -91,6 +93,8 @@ Add a `REVIEW.md` at the root of the project being reviewed. It is read from the
 - **Edit a rule:** change the matching file in `.claude/skills/pr-review/rules/`.
 - **Add a stack:** add a rule file, then add a line to the `RULES` part of `scripts/scope.sh` that says when to load it.
 
+After changing the script, run `bash tests/test_scope.sh`.
+
 Keep each rule specific. "Wrong join key that drops or duplicates rows" is useful; "incorrect joins" is not.
 
 ## Limits
@@ -102,9 +106,9 @@ Keep each rule specific. "Wrong join key that drops or duplicates rows" is usefu
 
 ## Status
 
-The script was run on 292 merged changes from two public Python backends, on Linux. Every changed file was either included or listed as skipped. It has not been tested on macOS or Windows yet.
+The script is tested automatically on Linux, macOS and Windows (Git Bash) whenever this repo changes. It was also run on 292 merged changes from two public Python backends, on Linux. Every changed file was either included or listed as skipped.
 
-Review quality has not been measured. Before relying on it, try it on past PRs where you already know the bugs.
+These tests cover the script, not the review itself. Review quality has not been measured. Before relying on it, try it on past PRs where you already know the bugs.
 
 ## Files
 
@@ -114,3 +118,5 @@ Review quality has not been measured. Before relying on it, try it on past PRs w
 | `.claude/skills/pr-review/scripts/scope.sh` | Collects the change and picks the rule files |
 | `.claude/skills/pr-review/rules/` | Python, data and GenAI rules |
 | `.claude/skills/pr-review/.gitattributes` | Keeps the script working on Windows checkouts |
+| `tests/test_scope.sh` | Checks the script |
+| `.github/workflows/test.yml` | Runs those checks on Linux, macOS and Windows |
