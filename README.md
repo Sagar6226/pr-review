@@ -50,7 +50,7 @@ It runs only when you call it. It is told to change nothing until you say yes, a
 
 | Rule file | Loaded when |
 | --- | --- |
-| `SKILL.md` | Always: correctness, access control, secrets, error handling, API contracts, tests and more |
+| `SKILL.md` | Always: correctness, access control, secrets, error handling, breaking API changes, tests, documentation and more |
 | `rules/python.md` | A `.py` file changed |
 | `rules/data.md` | The changed files use a database, cache or migration |
 | `rules/genai.md` | The changed files call a model, retrieve documents or run agents |
@@ -100,7 +100,7 @@ Keep each rule specific. "Wrong join key that drops or duplicates rows" is usefu
 ## Limits
 
 - **Base branch:** found automatically only if it is `development`, `develop`, `main` or `master` on `origin`. Otherwise, pass it.
-- **Not reviewed:** lock files, generated files, binaries and data files with very long diffs. They are listed in the script's output as skipped.
+- **Not reviewed:** lock files, generated files, binaries and data files with very long diffs. The script lists them as skipped (the first 30, then a count and the command that shows the rest).
 - **Very large PRs:** past 8 batches, it recommends splitting the PR.
 - **Not covered yet:** Docker, CI and deployment checks, and Node.js-specific rules.
 
