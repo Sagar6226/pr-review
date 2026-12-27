@@ -1,6 +1,6 @@
 # Python, FastAPI and Pydantic
 
-Check the installed versions first (`pyproject.toml`, `requirements*.txt`). Pydantic v1 and v2 differ on most points below.
+Check the installed versions first (`pyproject.toml`, `requirements*.txt`). Several of the Pydantic points below depend on whether it is v1 or v2.
 
 ## Async
 
@@ -23,9 +23,11 @@ Check the installed versions first (`pyproject.toml`, `requirements*.txt`). Pyda
 ## Pydantic
 
 - v2: `x: Optional[int]` with no default is required, not optional.
-- v1 methods in a v2 project (`dict`, `parse_obj`, `orm_mode`, `@validator`), or the reverse.
+- v2 calls (`model_dump`, `model_validate`, `field_validator`) in a v1 project: they fail.
+- v1 calls (`dict`, `parse_obj`, `@validator`) in a v2 project: deprecated but still working, so LOW at most. `orm_mode` is different: v2 ignores it, and it must become `from_attributes`.
 - Constraints missing on fields where bad values reach the database or a downstream call.
-- ORM objects returned without `from_attributes`. Aliases that do not match what clients send.
+- `model_validate` called on an ORM object without `from_attributes`: it raises. FastAPI reads attributes itself when it builds a response, so returning an ORM object through `response_model` is fine.
+- Aliases that do not match what clients send.
 - Business rules inside schema validators.
 - Mutable defaults on Pydantic fields are copied per instance, so they are not a bug. In function arguments they are.
 
