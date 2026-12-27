@@ -48,10 +48,14 @@ i=0; while [ $i -lt 4 ]; do j=0; while [ $j -lt 400 ]; do echo "value_${i}_$j = 
 git add .; git commit -qm big; run
 has   "splits a long diff"                "BATCH 2 ("
 [ ${#OUT} -lt 30000 ] && echo "ok    output fits one result" || { echo "FAIL  output is ${#OUT} characters"; fails=$((fails+1)); }
-cmds=$(sed -n 's/^BATCH [0-9]* ([0-9]* characters)://p' <<<"$OUT"); mb=$(sed -n 's/.*git diff \([0-9a-f]*\) --.*/\1/p' <<<"$OUT")
+cmds=$(sed -n 's/^BATCH [0-9]* ([0-9]* characters)://p' <<<"$OUT"); mb=$(sed -n 's/.*git diff --no-ext-diff \([0-9a-f]*\) --.*/\1/p' <<<"$OUT")
 n=0; while IFS= read -r p; do n=$((n + $(eval "git diff $mb -- $p" | grep -c '^diff --git '))); done <<<"$cmds"
 want=$(sed -n 's/.*FILES TO REVIEW: \([0-9]*\).*/\1/p' <<<"$OUT")
 [ "$n" = "$want" ] && echo "ok    batches cover all $want files" || { echo "FAIL  batches cover $n of $want files"; fails=$((fails+1)); }
+
+git config diff.external "echo EXTERNAL"; mkdir dist; i=0; while [ $i -lt 35 ]; do echo $i > dist/$i.js; i=$((i+1)); done; git add dist; run main
+hasnt "ignores a custom diff tool"        "EXTERNAL"
+has   "says when a list is cut short"     "... and 6 more; full list:"
 
 cd "$T" && run; has "stops outside a repo" "STOP: not inside a git repository."
 echo; [ $fails = 0 ] && echo "All checks passed." || { echo "$fails failed."; exit 1; }
