@@ -8,6 +8,8 @@ BIG_DATA=20000   # data files with a longer diff than this are skipped and liste
 
 stop() { echo "STOP: $1"; exit 0; }
 g() { git -c core.quotePath=false -c color.ui=false "$@"; }
+d() { g diff --no-ext-diff "$@"; }   # ignore a custom diff tool in the user's git config
+list() { local max=$1 all=$2; shift 2; printf '  %s\n' "${@:1:$max}"; [ $# -le "$max" ] || echo "  ... and $(($# - max)) more; full list: $all"; }
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || stop "not inside a git repository."
 cd "$ROOT" || stop "cannot open $ROOT."
@@ -42,7 +44,7 @@ is_noise() {
 is_data() { case "$1" in *.json|*.jsonl|*.jsonlines|*.csv|*.tsv|*.txt|*.xml|*.svg|*.ipynb|*.html) return 0 ;; esac; return 1; }
 
 # Changed files with diff sizes. Compares the merge-base with the working tree, so uncommitted edits count.
-sizes=$(g diff "$MB" | LC_ALL=C awk '/^diff --git /{if(n)print s; n=1; s=0}{s+=length($0)+1}END{if(n)print s}')
+sizes=$(d "$MB" | LC_ALL=C awk '/^diff --git /{if(n)print s; n=1; s=0}{s+=length($0)+1}END{if(n)print s}')
 KEEP=(); OLD=(); BYTES=(); SKIPPED=(); lines=0; i=0
 while IFS= read -r -d '' rec; do
   add=${rec%%$'\t'*}; rest=${rec#*$'\t'}; del=${rest%%$'\t'*}; path=${rest#*$'\t'}; old=""
@@ -52,7 +54,7 @@ while IFS= read -r -d '' rec; do
   elif [ "$add" = "-" ]; then SKIPPED+=("$path (binary)")
   elif is_data "$path" && [ "$size" -gt "$BIG_DATA" ]; then SKIPPED+=("$path (large data file)")
   else KEEP+=("$path"); OLD+=("$old"); BYTES+=("$size"); lines=$((lines+add+del)); fi
-done < <(g diff --numstat -z "$MB")
+done < <(d --numstat -z "$MB")
 
 UNTRACKED=()
 while IFS= read -r -d '' path; do is_noise "$path" || UNTRACKED+=("$path"); done < <(g ls-files --others --exclude-standard -z)
@@ -86,17 +88,17 @@ echo "BASE: $BASE   MERGE-BASE: ${MB:0:12}   BRANCH: $(git rev-parse --abbrev-re
 echo "COMMITS: $ncommits   UNCOMMITTED EDITS: $dirty   FILES TO REVIEW: ${#KEEP[@]} ($lines changed lines) + ${#UNTRACKED[@]} untracked"
 g log --format='  %h %s' "$MB..HEAD" | cut -c1-120 | head -20
 echo "RULES:${RULES:- none}"
-if [ ${#SKIPPED[@]} -gt 0 ]; then echo "SKIPPED (${#SKIPPED[@]}):"; printf '  %s\n' "${SKIPPED[@]}" | head -30; fi
-if [ ${#UNTRACKED[@]} -gt 0 ]; then echo "UNTRACKED (${#UNTRACKED[@]}):"; printf '  %s\n' "${UNTRACKED[@]}" | head -50; fi
+if [ ${#SKIPPED[@]} -gt 0 ]; then echo "SKIPPED (${#SKIPPED[@]}):"; list 30 "git diff --name-only ${MB:0:12}" "${SKIPPED[@]}"; fi
+if [ ${#UNTRACKED[@]} -gt 0 ]; then echo "UNTRACKED (${#UNTRACKED[@]}):"; list 50 "git ls-files --others --exclude-standard" "${UNTRACKED[@]}"; fi
 if review=$(git show "$BASE:REVIEW.md" 2>/dev/null); then echo "--- REVIEW.md from $BASE ---"; printf '%s\n' "${review:0:5000}"; echo "--- end of REVIEW.md ---"; fi
 
 [ ${#KEEP[@]} -gt 0 ] || exit 0
 total=0; for b in "${BYTES[@]}"; do total=$((total+b)); done
 if [ "$total" -le "$LIMIT" ]; then
   renamed=(); for f in "${OLD[@]}"; do [ -n "$f" ] && renamed+=("$f"); done   # both names, or git shows a rename as a new file
-  echo "DIFF:"; g diff "$MB" -- "${KEEP[@]}" ${renamed[@]+"${renamed[@]}"}; exit 0
+  echo "DIFF:"; d "$MB" -- "${KEEP[@]}" ${renamed[@]+"${renamed[@]}"}; exit 0
 fi
-echo "DIFF IN BATCHES ($total characters): run  git diff ${MB:0:12} -- <paths>  for each batch."
+echo "DIFF IN BATCHES ($total characters): run  git diff --no-ext-diff ${MB:0:12} -- <paths>  for each batch."
 n=0; sum=0; batch=""
 flush() { [ -n "$batch" ] && { n=$((n+1)); echo "BATCH $n ($sum characters):$batch"; }; sum=0; batch=""; }
 for i in "${!KEEP[@]}"; do
