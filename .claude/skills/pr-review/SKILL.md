@@ -26,7 +26,7 @@ Run this once. Add a base branch only if the arguments start with one.
 It prints the base, the changed files, what it skipped, the rule files to load, the repository's own `REVIEW.md`, and the diff.
 
 - `STOP`: report the reason and end.
-- `DIFF IN BATCHES`: the diff is too long for one result. Run `git diff <merge-base> -- <paths>` for every batch, riskiest first. If a result is saved to a file with only a preview shown, read that file to the end. Past 8 batches, say the PR should be split, cover what you can, and list the rest under Not reviewed.
+- `DIFF IN BATCHES`: the diff is too long for one result. Run the `git diff` command it prints for every batch, riskiest first. If a result is saved to a file with only a preview shown, read that file to the end. Past 8 batches, say the PR should be split, cover what you can, and list the rest under Not reviewed.
 - `UNTRACKED`: read each file listed.
 - `RULES`: read only the rule files named, from `${CLAUDE_SKILL_DIR}/rules/`. Read another if the diff clearly needs it.
 - `REVIEW.md` holds this repository's rules. Where it conflicts with this file, it wins.
@@ -51,11 +51,11 @@ One cause is one finding, however many places it appears in; list the places. A 
 **Severity is about effect, not category:**
 
 - 🔴 BLOCKER: data loss or corruption, a security hole, or an outage in normal production use.
-- 🟠 HIGH: a wrong result, a failure or a serious slowdown under realistic conditions (concurrent requests, bad input, a dependency down), or an unannounced break for existing API consumers.
+- 🟠 HIGH: a wrong result, a failure or a serious slowdown under realistic conditions (concurrent requests, bad input, a dependency down), or a change that breaks existing API clients.
 - 🟡 MEDIUM: works today, but likely to cause a defect or incident later.
 - 🔵 LOW: small cleanup with a clear benefit.
 
-Torn between two levels, pick the lower.
+Torn between two levels, pick the lower. For security and data loss, pick the higher.
 
 ## 3. What to check
 
@@ -63,17 +63,18 @@ If the arguments include requirements, compare them with the code first: missing
 
 - **Correctness:** wrong conditions or filters; None, empty and boundary values; shared mutable state; resources left open on the error path.
 - **Access control:** endpoints without authentication; records fetched by ID without an owner or tenant check; roles or IDs trusted from the request; JWTs decoded without verifying signature, algorithm, issuer, audience and expiry; weak password hashing; refresh or revocation gaps; no rate limit where one is clearly needed, such as login.
-- **Untrusted input:** reaching SQL, a shell, file paths, outbound URLs, redirects, templates, HTML, `eval`, `exec` or `pickle`.
+- **Untrusted input:** used without binding, escaping or validation in SQL, a shell, file paths, outbound URLs, redirects, templates, HTML, `eval`, `exec` or `pickle`.
 - **Secrets and sensitive data:** credentials in code or config; tokens or personal data in logs, errors, responses or caches; loosened CORS, cookie or debug settings.
 - **Failure handling:** swallowed or over-broad exceptions, or ones caught where they cannot be handled; success status on failure; internals exposed to clients; no rollback.
 - **Outbound calls:** no timeout; retries without a limit and backoff, or on calls that are not idempotent; a new client per request; unchecked status, rate-limit reply or response shape.
 - **Concurrency and background work:** check-then-act races; lost updates; jobs that can run twice; important work lost on restart; failures nobody would see.
 - **Logging:** `print` or debug output left in; errors logged without the context or request ID the project uses, or at several layers; logging in hot paths.
-- **Contracts:** renamed, removed or retyped fields; changed required fields, status codes, error format, paths, pagination or auth. If a break looks intended, call it a compatibility concern, not a bug.
-- **Performance:** queries or calls inside loops; unbounded results; whole files in memory; independent calls made one after another. Only where the diff shows it matters.
+- **Breaking API changes:** a field removed, renamed or given a new type; a request field that becomes required; a changed path, status code, error format, pagination or auth rule that existing clients rely on. Report the break even if it looks deliberate, and do not guess the intent. Say which clients would fail, and suggest a compatible change, a new API version or a deprecation period. If the ticket says the break is planned, check that clients have a way to migrate.
+- **Performance:** queries or calls inside loops; work that grows much faster than its input, such as nested loops over the same data; unbounded results; whole files in memory; independent calls made one after another. Only where the diff shows it matters.
 - **Design:** business or database logic in route handlers when the project has a service layer; circular or reversed dependencies; a copy of an existing helper (name it); a function doing unrelated jobs; a new abstraction with one user; misleading names; dead code.
 - **Config and dependencies:** hardcoded environment values; development behaviour reachable in production; settings or feature flags that are misnamed, unvalidated or unsafe by default; packages that are undeclared, unneeded, or a breaking major upgrade.
-- **Tests:** a new branch, failure path or permission rule with no test, where a regression is likely; tests that mock the thing they test, depend on order or time, or cannot fail.
+- **Tests:** a new branch, failure path or permission rule with no test, where a regression is likely; a changed link between services, or to a database, tested only with mocks; tests that mock the thing they test, depend on order or time, or cannot fail.
+- **Documentation:** comments, docstrings, API docs, README or sample config that this change makes wrong; a new setting or endpoint left out where the project documents them. Do not ask for comments on code that is already clear.
 
 ## 4. Report
 
@@ -91,7 +92,7 @@ Use this structure. Drop any section with nothing in it, except Must fix and Cov
 - 🟡 [Code smell] `path/to/file.py:88`: problem, and the change to make.
 
 ## Requirement gaps
-- Requirement: Missing | Partial | Different. Evidence `path:line`. Detail.
+- Requirement: Missing | Partial | Different | Not asked for. Evidence `path:line`. Detail.
 
 ## Pre-existing
 - `path:line`: one line.
